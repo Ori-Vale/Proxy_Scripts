@@ -14,7 +14,12 @@
 
 ## 使用方法
 
-1. 打开 FlClash，进入 **工具 → 进阶配置 → 脚本**，点击添加并导入 `FlClash_Optimize.js`（或新建脚本粘贴内容），命名为 **代理优化** 并保存。
+1. 打开 FlClash，进入 **工具 → 进阶配置 → 脚本**，通过以下任一方式添加脚本，命名为 **代理优化** 并保存：
+   - **Raw 链接导入**：填入下方地址直接导入：
+     ```text
+     https://raw.githubusercontent.com/Ori-Vale/Proxy_Scripts/main/FlClash_Optimize.js
+     ```
+   - **本地导入**：导入 [`FlClash_Optimize.js`](./FlClash_Optimize.js) 文件，或新建脚本粘贴内容。
 2. 切换到 **配置** 页，在目标订阅的 **覆写 / 扩展** 中勾选 **代理优化** 并保存。
 3. 刷新订阅或重新开启代理连接，即可在 **代理** 页看到紧跟在机场主组后的三个 AI 组。
 
