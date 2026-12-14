@@ -1,0 +1,5 @@
+# macOS
+.DS_Store
+
+# 内部工作文档、会话记录与本地参考目录
+.orivale/
