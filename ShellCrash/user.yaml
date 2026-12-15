@@ -1,0 +1,18 @@
+# ===============================================================================================
+# 小米 BE7000 · ShellCrash / Mihomo 附加行为参数 (user.yaml)
+# ===============================================================================================
+# 职责：补充 ShellCrash 自动生成的 set.yaml 未包含的连接保活、节点记忆与 Geo 自动更新开关。
+# 边界：不覆写 ShellCrash 托管的端口、dns 与 tun 字段；放置于路由器 /data/ShellCrash/yamls/user.yaml。
+# ===============================================================================================
+
+tcp-concurrent: true              # 并发向解析出的多个目标 IP 建连，取最快响应
+keep-alive-interval: 30           # TCP 长连接保活探测间隔（秒）
+keep-alive-idle: 30               # TCP 长连接空闲保活触发阈值（秒）
+disable-keep-alive: false         # 保持开启 TCP 长连接保活
+
+geo-auto-update: true             # 由 Mihomo 内核直接定期更新 $BINDIR 下的 GeoSite.dat 与 Country.mmdb
+geo-update-interval: 168          # Geo 数据库自动更新间隔（小时），168 小时 = 7 天
+
+profile:
+  store-selected: true            # 重启后保留面板内各策略组的手动节点选择
+  store-fake-ip: true             # 持久化 Fake-IP 映射缓存，减少重启后冷启动抖动

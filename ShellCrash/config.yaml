@@ -1,0 +1,106 @@
+# ===============================================================================================
+# 小米 BE7000 · ShellCrash / Mihomo 极简全手动多机场配置 (config.yaml)
+# ===============================================================================================
+# 职责：通过独立的 proxy-providers 槽位挂载多机场订阅，生成 4 个极简手动策略组（默认代理、
+#       Anthropic、Google、OpenAI），并定义局域网、米家生态、AI/Google 与国内直连分流规则。
+# 边界：不含底层端口、透明代理、DNS 与 TUN 参数——这些由 ShellCrash 结合 user.yaml 与自身设置
+#       在启动时统一合并生成，避免与路由器原生 dnsmasq 及防火墙规则冲突。
+# 注意：使用前请将下方两处 url 占位符替换为自己的订阅链接（单换机场时只需改对应 url 并清理缓
+#       存文件 ./providers/<文件名>.yaml）。
+# ===============================================================================================
+
+proxy-providers:
+  主机场:
+    type: http
+    url: 'https://请替换为你的主机场订阅链接'
+    path: ./providers/primary.yaml
+    interval: 86400                           # 订阅自动更新周期（秒），86400 秒 = 24 小时
+    health-check:
+      enable: false                           # 全手动选节点，关闭后台自动测速
+    override:
+      additional-prefix: '[主机场] '          # 为节点名加上来源前缀，配合面板按供应商分组及日志识别
+
+  备用机场:
+    type: http
+    url: 'https://请替换为你的备用机场订阅链接'
+    path: ./providers/backup.yaml
+    interval: 86400                           # 订阅自动更新周期（秒），86400 秒 = 24 小时
+    health-check:
+      enable: false
+    override:
+      additional-prefix: '[备用机场] '
+
+proxy-groups:
+  # ---------------------------------------------------------------------------------------------
+  # 1. 默认代理（合并两家纯节点；配合 Zashboard「节点根据提供商分组」开关自动分块展示）
+  # ---------------------------------------------------------------------------------------------
+  - name: 默认代理
+    type: select
+    use:
+      - 主机场
+      - 备用机场
+    exclude-filter: '(?i)(剩余|流量|套餐|到期|过期|重置|订阅信息|官网|公告|倍率说明|\b(expire|traffic|reset|usage|validity)\b)'
+
+  # ---------------------------------------------------------------------------------------------
+  # 2. Anthropic 独立手动组（自动屏蔽香港/澳门与订阅说明项）
+  # ---------------------------------------------------------------------------------------------
+  - name: Anthropic
+    type: select
+    use:
+      - 主机场
+      - 备用机场
+    filter: '(?i:(?:台湾|台灣|Taiwan|Taipei|日本|Japan|Tokyo|Osaka|新加坡|狮城|Singapore|韩国|韓國|Korea|Seoul|美国|美國|United\s*States|America|Los\s*Angeles|San\s*Jose|New\s*York|加拿大|Canada|Toronto|Vancouver|Montreal|英国|英國|United\s*Kingdom|England|London|Manchester|澳大利亚|澳洲|Australia|Sydney|Melbourne|新西兰|紐西蘭|New\s*Zealand|Auckland|德国|德國|Germany|Frankfurt|Berlin|Munich|法国|法國|France|Paris|荷兰|荷蘭|Netherlands|Amsterdam|瑞士|Switzerland|Zurich|Geneva|瑞典|Sweden|Stockholm|意大利|義大利|Italy|Milan|Rome|西班牙|Spain|Madrid|Barcelona|爱尔兰|愛爾蘭|Ireland|Dublin|波兰|波蘭|Poland|Warsaw|印度|India|Mumbai|Delhi|马来西亚|馬來西亞|Malaysia|Kuala\s*Lumpur|泰国|泰國|Thailand|Bangkok|越南|Vietnam|Ho\s*Chi\s*Minh|Hanoi|菲律宾|菲律賓|Philippines|Manila|印度尼西亚|印尼|Indonesia|Jakarta|巴西|Brazil|Sao\s*Paulo|墨西哥|Mexico|阿联酋|迪拜|United\s*Arab\s*Emirates|Dubai)|(?:^|[^A-Za-z])(?:TW|TPE|KHH|TSA|JP|NRT|HND|KIX|CTS|FUK|SG|SIN|XSP|KR|ICN|GMP|PUS|US|USA|LAX|SFO|JFK|SJC|SEA|ORD|DFW)(?:$|[^A-Za-z]))|(?:^|[^A-Za-z])(?:CA|YYZ|YVR|YUL|UK|GB|LHR|MAN|AU|SYD|MEL|BNE|NZ|AKL|DE|FRA|MUC|BER|FR|CDG|PAR|NL|AMS|CH|ZRH|GVA|SE|ARN|IT|MIL|MXP|FCO|ES|MAD|BCN|IE|DUB|PL|WAW|IN|BOM|DEL|BLR|MY|KUL|TH|BKK|VN|SGN|HAN|PH|MNL|ID|CGK|BR|GRU|MX|MEX|AE|DXB)(?:$|[^A-Za-z])'
+    exclude-filter: '(?i)(剩余|流量|套餐|到期|过期|重置|订阅信息|官网|公告|倍率说明|\b(expire|traffic|reset|usage|validity)\b)'
+
+  # ---------------------------------------------------------------------------------------------
+  # 3. Google 独立手动组（涵盖 Gemini 与 Google 账号/API 生态，保留香港/澳门）
+  # ---------------------------------------------------------------------------------------------
+  - name: Google
+    type: select
+    use:
+      - 主机场
+      - 备用机场
+    filter: '(?i:(?:香港|澳门|澳門|Hong\s*Kong|Macau|Macao|台湾|台灣|Taiwan|Taipei|日本|Japan|Tokyo|Osaka|新加坡|狮城|Singapore|韩国|韓國|Korea|Seoul|美国|美國|United\s*States|America|Los\s*Angeles|San\s*Jose|New\s*York|加拿大|Canada|Toronto|Vancouver|Montreal|英国|英國|United\s*Kingdom|England|London|Manchester|澳大利亚|澳洲|Australia|Sydney|Melbourne|新西兰|紐西蘭|New\s*Zealand|Auckland|德国|德國|Germany|Frankfurt|Berlin|Munich|法国|法國|France|Paris|荷兰|荷蘭|Netherlands|Amsterdam|瑞士|Switzerland|Zurich|Geneva|瑞典|Sweden|Stockholm|意大利|義大利|Italy|Milan|Rome|西班牙|Spain|Madrid|Barcelona|爱尔兰|愛爾蘭|Ireland|Dublin|波兰|波蘭|Poland|Warsaw|印度|India|Mumbai|Delhi|马来西亚|馬來西亞|Malaysia|Kuala\s*Lumpur|泰国|泰國|Thailand|Bangkok|越南|Vietnam|Ho\s*Chi\s*Minh|Hanoi|菲律宾|菲律賓|Philippines|Manila|印度尼西亚|印尼|Indonesia|Jakarta|巴西|Brazil|Sao\s*Paulo|墨西哥|Mexico|阿联酋|迪拜|United\s*Arab\s*Emirates|Dubai)|(?:^|[^A-Za-z])(?:HK|HKG|TW|TPE|KHH|TSA|JP|NRT|HND|KIX|CTS|FUK|SG|SIN|XSP|KR|ICN|GMP|PUS|US|USA|LAX|SFO|JFK|SJC|SEA|ORD|DFW)(?:$|[^A-Za-z]))|(?:^|[^A-Za-z])(?:MO|MFM|CA|YYZ|YVR|YUL|UK|GB|LHR|MAN|AU|SYD|MEL|BNE|NZ|AKL|DE|FRA|MUC|BER|FR|CDG|PAR|NL|AMS|CH|ZRH|GVA|SE|ARN|IT|MIL|MXP|FCO|ES|MAD|BCN|IE|DUB|PL|WAW|IN|BOM|DEL|BLR|MY|KUL|TH|BKK|VN|SGN|HAN|PH|MNL|ID|CGK|BR|GRU|MX|MEX|AE|DXB)(?:$|[^A-Za-z])'
+    exclude-filter: '(?i)(剩余|流量|套餐|到期|过期|重置|订阅信息|官网|公告|倍率说明|\b(expire|traffic|reset|usage|validity)\b)'
+
+  # ---------------------------------------------------------------------------------------------
+  # 4. OpenAI 独立手动组（自动屏蔽香港/澳门与订阅说明项）
+  # ---------------------------------------------------------------------------------------------
+  - name: OpenAI
+    type: select
+    use:
+      - 主机场
+      - 备用机场
+    filter: '(?i:(?:台湾|台灣|Taiwan|Taipei|日本|Japan|Tokyo|Osaka|新加坡|狮城|Singapore|韩国|韓國|Korea|Seoul|美国|美國|United\s*States|America|Los\s*Angeles|San\s*Jose|New\s*York|加拿大|Canada|Toronto|Vancouver|Montreal|英国|英國|United\s*Kingdom|England|London|Manchester|澳大利亚|澳洲|Australia|Sydney|Melbourne|新西兰|紐西蘭|New\s*Zealand|Auckland|德国|德國|Germany|Frankfurt|Berlin|Munich|法国|法國|France|Paris|荷兰|荷蘭|Netherlands|Amsterdam|瑞士|Switzerland|Zurich|Geneva|瑞典|Sweden|Stockholm|意大利|義大利|Italy|Milan|Rome|西班牙|Spain|Madrid|Barcelona|爱尔兰|愛爾蘭|Ireland|Dublin|波兰|波蘭|Poland|Warsaw|印度|India|Mumbai|Delhi|马来西亚|馬來西亞|Malaysia|Kuala\s*Lumpur|泰国|泰國|Thailand|Bangkok|越南|Vietnam|Ho\s*Chi\s*Minh|Hanoi|菲律宾|菲律賓|Philippines|Manila|印度尼西亚|印尼|Indonesia|Jakarta|巴西|Brazil|Sao\s*Paulo|墨西哥|Mexico|阿联酋|迪拜|United\s*Arab\s*Emirates|Dubai)|(?:^|[^A-Za-z])(?:TW|TPE|KHH|TSA|JP|NRT|HND|KIX|CTS|FUK|SG|SIN|XSP|KR|ICN|GMP|PUS|US|USA|LAX|SFO|JFK|SJC|SEA|ORD|DFW)(?:$|[^A-Za-z]))|(?:^|[^A-Za-z])(?:CA|YYZ|YVR|YUL|UK|GB|LHR|MAN|AU|SYD|MEL|BNE|NZ|AKL|DE|FRA|MUC|BER|FR|CDG|PAR|NL|AMS|CH|ZRH|GVA|SE|ARN|IT|MIL|MXP|FCO|ES|MAD|BCN|IE|DUB|PL|WAW|IN|BOM|DEL|BLR|MY|KUL|TH|BKK|VN|SGN|HAN|PH|MNL|ID|CGK|BR|GRU|MX|MEX|AE|DXB)(?:$|[^A-Za-z])'
+    exclude-filter: '(?i)(剩余|流量|套餐|到期|过期|重置|订阅信息|官网|公告|倍率说明|\b(expire|traffic|reset|usage|validity)\b)'
+
+rules:
+  # 局域网与私有地址直连
+  - DOMAIN-SUFFIX,lan,DIRECT
+  - DOMAIN-SUFFIX,local,DIRECT
+  - DOMAIN-SUFFIX,localhost,DIRECT
+  - DOMAIN-SUFFIX,home.arpa,DIRECT
+  - GEOSITE,private,DIRECT
+  - GEOIP,private,DIRECT,no-resolve
+
+  # 米家与小米生态直连
+  - DOMAIN-SUFFIX,mi.com,DIRECT
+  - DOMAIN-SUFFIX,xiaomi.com,DIRECT
+  - DOMAIN-SUFFIX,mijia.cloud,DIRECT
+  - DOMAIN-SUFFIX,io.mi.com,DIRECT
+  - DOMAIN-SUFFIX,miwifi.com,DIRECT
+  - GEOSITE,xiaomi,DIRECT
+
+  # 强制代理修正（避免部分海外测速站被国内规则误判直连）
+  - DOMAIN-SUFFIX,browserleaks.com,默认代理
+
+  # AI 与生态独立分流
+  - GEOSITE,anthropic,Anthropic
+  - GEOSITE,openai,OpenAI
+  - GEOSITE,google-gemini,Google
+  - GEOSITE,google,Google
+
+  # 国内直连与最终兜底
+  - GEOSITE,cn,DIRECT
+  - GEOIP,CN,DIRECT,no-resolve
+  - MATCH,默认代理

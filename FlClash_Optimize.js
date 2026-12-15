@@ -2,8 +2,8 @@
 // 代理优化脚本 (FlClash_Optimize.js)
 // ===============================================================================================
 // 职责：在机场订阅原始配置上做增量定制——保留机场原有节点、策略组与分流规则，叠加底层网络
-//       设置（DNS / TUN / Sniffer / NTP / IPv6 试用），并在机场主组后插入 ChatGPT、Claude、
-//       Gemini 三个平铺手动选择组及对应内置 GeoSite 分流规则。
+//       设置（DNS / TUN / Sniffer / NTP / IPv6 试用），并在机场主组后按字母序插入 Anthropic、
+//       Google、OpenAI 三个平铺手动选择组及对应内置 GeoSite 分流规则。
 // 边界：不生成地区测速组或其他业务组；不重写机场原有规则表，不硬编码机场组名；
 //       不依赖任何外部 YAML 规则文件或第三方图标 CDN。
 // ===============================================================================================
@@ -69,7 +69,7 @@ const main = (config) => {
     "阿联酋": [/阿联酋|迪拜/, /(?:^|[^A-Za-z])(?:AE|DXB)(?=$|[^A-Za-z])/, /United\s*Arab\s*Emirates|Dubai/i],
   };
 
-  // ChatGPT 与 Claude 官方支持地区（不含香港、澳门）
+  // Anthropic 与 OpenAI 官方支持地区（不含香港、澳门）
   const COMMON_AI_REGIONS = new Set([
     "台湾", "日本", "新加坡", "韩国", "美国", "加拿大", "英国",
     "澳大利亚", "新西兰", "德国", "法国", "荷兰", "瑞士", "瑞典",
@@ -77,18 +77,18 @@ const main = (config) => {
     "越南", "菲律宾", "印度尼西亚", "巴西", "墨西哥", "阿联酋",
   ]);
 
-  // Gemini 官方支持地区在通用列表基础上包含香港与澳门
-  const GEMINI_AI_REGIONS = new Set([
+  // Google 组涵盖 Gemini 与 Google 账号/API 生态，保留香港与澳门地区
+  const GOOGLE_AI_REGIONS = new Set([
     ...COMMON_AI_REGIONS,
     "香港",
     "澳门",
   ]);
 
-  // 数据驱动定义三组 AI 策略组及对应的 Mihomo 内置 GeoSite 字典名称
+  // 数据驱动定义三组生态策略组（按字母序排列）及对应的 Mihomo 内置 GeoSite 字典名称
   const AI_SERVICES = [
-    { name: "ChatGPT", geosite: "openai", allowedRegions: COMMON_AI_REGIONS },
-    { name: "Claude", geosite: "anthropic", allowedRegions: COMMON_AI_REGIONS },
-    { name: "Gemini", geosite: "google-gemini", allowedRegions: GEMINI_AI_REGIONS },
+    { name: "Anthropic", geosites: ["anthropic"], allowedRegions: COMMON_AI_REGIONS },
+    { name: "Google", geosites: ["google-gemini", "google"], allowedRegions: GOOGLE_AI_REGIONS },
+    { name: "OpenAI", geosites: ["openai"], allowedRegions: COMMON_AI_REGIONS },
   ];
 
   // ---------------------------------------------------------------------------------------------
@@ -327,7 +327,9 @@ const main = (config) => {
   // 7. 增量插入 AI 分流规则（完整保留机场原有规则与国内直连行为）
   // ---------------------------------------------------------------------------------------------
 
-  const aiRules = AI_SERVICES.map((service) => `GEOSITE,${service.geosite},${service.name}`);
+  const aiRules = AI_SERVICES.flatMap((service) =>
+    service.geosites.map((geosite) => `GEOSITE,${geosite},${service.name}`)
+  );
   const aiRuleSet = new Set(aiRules);
 
   // 先移除已有的同名 AI 规则以保证幂等，其余机场规则（含 GeoIP,cn 直连与末尾 MATCH）原样保留
