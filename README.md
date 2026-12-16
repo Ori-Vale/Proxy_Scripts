@@ -42,8 +42,8 @@
 
 面向小米 BE7000 原厂固件的单路由透明代理方案，采用「`/data` 存脚本与配置 + `ext4` U 盘存 Mihomo 内核 / 本地 Zashboard 面板 / Geo 数据库 + 内存 `/tmp` 运行」的混合部署架构：
 
-- 通过 `proxy-providers` 独立槽位挂载多机场订阅，界面精简为 `默认代理`、`Anthropic`、`Google`、`OpenAI` 四个手动组；
-- 配合 60 秒开机延时启动、Fake-IP + IPv6 防泄漏、国内及米家直连，断电重启可本地自恢复。
+- 通过 `proxy-providers` 独立槽位挂载多机场订阅，主页精简为 `默认代理`、`Anthropic`、`Google`、`OpenAI` 四个组，支持 `⚡ 自动选优`（主备门槛切换 + 全挂转 `🔗 直接连接`）与各组手动直连；
+- 配合 60 秒开机延时启动、Fake-IP + IPv6 防泄漏、国内/米家及 Cloudflare 隧道直连，断电重启可本地自恢复。
 
 完整配置文件与部署参考见 [`ShellCrash/README.md`](./ShellCrash/README.md)。
 
