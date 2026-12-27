@@ -17,7 +17,7 @@
 
 - **增量合并 AI 与生态策略组与分流**：保留机场原有节点、策略组和分流规则，在机场主组后按字母序插入 `Anthropic`、`Google`、`OpenAI` 三个平铺手动选择组，并写入对应的内置 `GEOSITE` 规则（`anthropic`、`google-gemini`、`google`、`openai`）。
 - **按地区自动筛选节点**：香港、澳门仅归入 `Google`，其余常见支持地区三组共用；自动过滤常见订阅说明项，保留原始节点顺序。
-- **防 DNS 泄漏与底层网络配置**：国内与私有域名使用国内 DoH，未知及海外域名通过代理访问基于 IP 的海外 DoH（`1.1.1.1` / `8.8.8.8`），配合 TUN、Sniffer、NTP 与 `ENABLE_IPV6` 总开关（第 23 行，默认 `true`）。
+- **防 DNS 泄漏与机场私有 DoH 兼容**：国内与私有域名使用国内 DoH，未知及海外域名通过代理访问基于 IP 的海外 DoH（`1.1.1.1` / `8.8.8.8`）；自动保留原订阅的 `proxy-server-nameserver` 及节点域名专用 DNS 策略，配合 TUN（已适配 FlClash 0.9.7 `Concord` 内核，移除不支持的 `tun.inet6-address`）、Sniffer、NTP 与 `ENABLE_IPV6` 总开关（第 23 行，默认 `true`）。
 
 ### 使用方法
 
@@ -42,8 +42,8 @@
 
 面向小米 BE7000 原厂固件的单路由透明代理方案，采用「`/data` 存脚本与配置 + `ext4` U 盘存 Mihomo 内核 / 本地 Zashboard 面板 / Geo 数据库 + 内存 `/tmp` 运行」的混合部署架构：
 
-- 通过 `proxy-providers` 独立槽位挂载多机场订阅，主页精简为 `默认代理`、`Anthropic`、`Google`、`OpenAI` 四个组，支持 `⚡ 自动选优`（主备门槛切换 + 全挂转 `🔗 直接连接`）与各组手动直连；
-- 配合 60 秒开机延时启动、Fake-IP + IPv6 防泄漏、国内/米家及 Cloudflare 隧道直连，断电重启可本地自恢复。
+- 通过 `proxy-providers` 独立槽位挂载多机场订阅，主页精简为 `默认代理`、`Anthropic`、`Google`、`OpenAI` 四个组，支持 `⚡ 自动选优`（两层顺位转移 + 全挂转 `🔗 直接连接`）与各组手动直连；
+- 配合 60 秒开机延时启动、Fake-IP + IPv6 防泄漏、机场私有 DoH 精准解析模板、国内/米家/苹果国内 CDN 及 Cloudflare 隧道直连，断电重启可本地自恢复。
 
 完整配置文件与部署参考见 [`ShellCrash/README.md`](./ShellCrash/README.md)。
 

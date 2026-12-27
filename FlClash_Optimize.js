@@ -19,7 +19,7 @@ const main = (config) => {
   // 1. 集中开关与基础常量
   // ---------------------------------------------------------------------------------------------
 
-  // IPv6 试用总开关：一处切换，同步控制内核、DNS、TUN IPv6 地址与双栈 DNS 接管
+  // IPv6 试用总开关：一处切换，同步控制内核、DNS 与双栈 DNS 接管
   const ENABLE_IPV6 = true;
 
   const MIXED_PORT = 7890;                  // HTTP/SOCKS5 混合代理监听端口
@@ -29,7 +29,7 @@ const main = (config) => {
 
   // 过滤机场常见的非真实节点说明项，避免混入 AI 策略组
   const SUBSCRIPTION_INFO_PATTERN =
-    /剩余|流量|套餐|到期|过期|重置|订阅信息|官网|公告|倍率说明|\b(?:expire|traffic|reset|usage|validity)\b/i;
+    /剩余|流量|套餐|到期|过期|重置|订阅信息|官网|公告|防失联|倍率说明|\b(?:expire|traffic|reset|usage|validity)\b/i;
 
   // ---------------------------------------------------------------------------------------------
   // 2. 节点地区识别表与 AI 服务定义（仅用于筛选 AI 节点，不生成地区策略组）
@@ -56,6 +56,7 @@ const main = (config) => {
     "瑞典": [/瑞典/, /(?:^|[^A-Za-z])(?:SE|ARN)(?=$|[^A-Za-z])/, /Sweden|Stockholm/i],
     "意大利": [/意大利|義大利/, /(?:^|[^A-Za-z])(?:IT|MIL|MXP|FCO)(?=$|[^A-Za-z])/, /Italy|Milan|Rome/i],
     "西班牙": [/西班牙/, /(?:^|[^A-Za-z])(?:ES|MAD|BCN)(?=$|[^A-Za-z])/, /Spain|Madrid|Barcelona/i],
+    "葡萄牙": [/葡萄牙/, /(?:^|[^A-Za-z])(?:PT|LIS)(?=$|[^A-Za-z])/, /Portugal|Lisbon/i],
     "爱尔兰": [/爱尔兰|愛爾蘭/, /(?:^|[^A-Za-z])(?:IE|DUB)(?=$|[^A-Za-z])/, /Ireland|Dublin/i],
     "波兰": [/波兰|波蘭/, /(?:^|[^A-Za-z])(?:PL|WAW)(?=$|[^A-Za-z])/, /Poland|Warsaw/i],
     "印度": [/印度(?!尼西亚|尼西亞)/, /(?:^|[^A-Za-z])(?:IN|BOM|DEL|BLR)(?=$|[^A-Za-z])/, /\bIndia\b|Mumbai|Delhi/i],
@@ -73,7 +74,7 @@ const main = (config) => {
   const COMMON_AI_REGIONS = new Set([
     "台湾", "日本", "新加坡", "韩国", "美国", "加拿大", "英国",
     "澳大利亚", "新西兰", "德国", "法国", "荷兰", "瑞士", "瑞典",
-    "意大利", "西班牙", "爱尔兰", "波兰", "印度", "马来西亚", "泰国",
+    "意大利", "西班牙", "葡萄牙", "爱尔兰", "波兰", "印度", "马来西亚", "泰国",
     "越南", "菲律宾", "印度尼西亚", "巴西", "墨西哥", "阿联酋",
   ]);
 
@@ -208,6 +209,39 @@ const main = (config) => {
   // 5. DNS、TUN、Sniffer 与 NTP 底层网络接管
   // ---------------------------------------------------------------------------------------------
 
+  const rawProxies = Array.isArray(config["proxies"]) ? config["proxies"] : [];
+  const origDns = config["dns"] && typeof config["dns"] === "object" ? config["dns"] : {};
+  const defaultDomesticDoh = ["https://dns.alidns.com/dns-query", "https://doh.pub/dns-query"];
+
+  // 仅保留机场原订阅用于解析自身节点入口的私有 DNS，避免强行覆盖后导致部分机场全部超时，
+  // 同时不改变日常网页浏览的海外加密 DoH 与防 DNS 泄露策略。
+  const proxyServerHosts = new Set(
+    rawProxies
+      .map((proxy) => (proxy && typeof proxy.server === "string" ? proxy.server.trim().toLowerCase() : ""))
+      .filter((host) => host && !/^\d{1,3}(?:\.\d{1,3}){3}$/.test(host) && !host.includes(":"))
+  );
+
+  const preservedProxyNameservers =
+    Array.isArray(origDns["proxy-server-nameserver"]) && origDns["proxy-server-nameserver"].length > 0
+      ? origDns["proxy-server-nameserver"]
+      : defaultDomesticDoh;
+
+  const preservedProxyPolicy = {};
+  if (origDns["proxy-server-nameserver-policy"] && typeof origDns["proxy-server-nameserver-policy"] === "object") {
+    Object.assign(preservedProxyPolicy, origDns["proxy-server-nameserver-policy"]);
+  }
+  if (origDns["nameserver-policy"] && typeof origDns["nameserver-policy"] === "object") {
+    for (const [rawKey, value] of Object.entries(origDns["nameserver-policy"])) {
+      const keys = String(rawKey).split(",").map((item) => item.trim()).filter(Boolean);
+      for (const key of keys) {
+        const normalized = key.toLowerCase().replace(/^\+\./, "").replace(/^\*\./, "");
+        if (proxyServerHosts.has(normalized) && !(key in preservedProxyPolicy)) {
+          preservedProxyPolicy[key] = value;
+        }
+      }
+    }
+  }
+
   config["dns"] = {
     "enable": true,
     "listen": "0.0.0.0:53",
@@ -237,12 +271,16 @@ const main = (config) => {
     "respect-rules": true,
     "nameserver": ["https://1.1.1.1/dns-query", "https://8.8.8.8/dns-query"],
     "nameserver-policy": {
-      "geosite:cn": ["https://dns.alidns.com/dns-query", "https://doh.pub/dns-query"],
-      "geosite:private": ["https://dns.alidns.com/dns-query", "https://doh.pub/dns-query"],
+      "geosite:cn": defaultDomesticDoh,
+      "geosite:private": defaultDomesticDoh,
     },
-    "proxy-server-nameserver": ["https://dns.alidns.com/dns-query", "https://doh.pub/dns-query"],
-    "direct-nameserver": ["https://dns.alidns.com/dns-query", "https://doh.pub/dns-query"],
+    "proxy-server-nameserver": preservedProxyNameservers,
+    "direct-nameserver": defaultDomesticDoh,
   };
+
+  if (Object.keys(preservedProxyPolicy).length > 0) {
+    config["dns"]["proxy-server-nameserver-policy"] = preservedProxyPolicy;
+  }
 
   config["tun"] = {
     "enable": true,
@@ -258,10 +296,6 @@ const main = (config) => {
     "auto-redirect": false,
     "disable-icmp-forwarding": true,
   };
-
-  if (ENABLE_IPV6) {
-    config["tun"]["inet6-address"] = ["fdfe:dcba:9876::1/126"];
-  }
 
   config["sniffer"] = {
     "enable": true,
@@ -288,7 +322,6 @@ const main = (config) => {
   // 6. 增量合并策略组（保留机场原有组，在机场主组后插入三个平铺 AI 组）
   // ---------------------------------------------------------------------------------------------
 
-  const rawProxies = Array.isArray(config["proxies"]) ? config["proxies"] : [];
   // 保持订阅原始节点顺序，仅剔除订阅说明项；界面展示排序交给 FlClash 代理页设置
   const availableNodeNames = rawProxies
     .filter((proxy) => proxy && proxy.name && !SUBSCRIPTION_INFO_PATTERN.test(String(proxy.name)))

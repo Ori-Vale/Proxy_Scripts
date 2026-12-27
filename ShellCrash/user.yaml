@@ -2,7 +2,11 @@
 # 小米 BE7000 · ShellCrash / Mihomo 附加行为参数 (user.yaml)
 # ===============================================================================================
 # 职责：补充 ShellCrash 自动生成的 set.yaml 未包含的连接保活、节点记忆与 Geo 自动更新开关。
-# 边界：不覆写 ShellCrash 托管的端口、dns 与 tun 字段；放置于路由器 /data/ShellCrash/yamls/user.yaml。
+# 边界：默认不覆写 ShellCrash 托管的端口、dns 与 tun 字段；放置于路由器 /data/ShellCrash/yamls/user.yaml。
+# 提示：若某个 proxy-provider 订阅自带私有 DoH（如 proxy-server-nameserver），而你在路由器中发现该
+#       机场全部节点超时，可从 /tmp/ShellCrash/config.yaml 复制完整 dns: 段落到本文件末尾，并仅追加
+#       proxy-server-nameserver-policy 精准覆盖该机场入口域名（详见下方注释示例）。
+#       注意：只要本文件包含顶层 dns:，ShellCrash 重启时将直接沿用此段而不再生成默认 dns 配置。
 # ===============================================================================================
 
 tcp-concurrent: true              # 并发向解析出的多个目标 IP 建连，取最快响应
@@ -16,3 +20,10 @@ geo-update-interval: 168          # Geo 数据库自动更新间隔（小时）�
 profile:
   store-selected: true            # 重启后保留面板内各策略组的手动节点选择
   store-fake-ip: true             # 持久化 Fake-IP 映射缓存，减少重启后冷启动抖动
+
+# --- 可选：机场私有 DoH 精准解析示例（仅作用于指定机场节点入口，不影响网页防 DNS 泄露）---
+# dns:
+#   # <此处先原样粘贴 /tmp/ShellCrash/config.yaml 中生成的完整 dns: 内容>
+#   proxy-server-nameserver-policy:
+#     '+.your-provider-entry.example':
+#       - 'https://your-provider-private-doh.example/dns-query'
